@@ -1,0 +1,9 @@
+{
+    "author": ["acauseforconcern"],
+    "install_msg": "Thanks for installing Celebdeaths! Use `[p]deathset channel #channel` to set an alert channel.",
+    "name": "Celebdeaths",
+    "short": "Posts alerts from Wikipedia's monthly Deaths page.",
+    "description": "Monitors Wikipedia's current 'Deaths in [Month] [Year]' API endpoint and posts new entries to a configured channel.",
+    "requirements": [],
+    "tags": ["news", "alerts", "wikipedia"]
+}

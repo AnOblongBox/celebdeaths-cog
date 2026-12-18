@@ -1,0 +1,7 @@
+{
+    "author": ["YourName"],
+    "install_msg": "Thanks for adding this repo! Use `[p]cog install <repo_name> celebdeaths` to install CelebDeaths.",
+    "name": "MyRedCogs",
+    "short": "Custom Red-DiscordBot cogs.",
+    "description": "A collection of custom cogs for Red-DiscordBot."
+}
