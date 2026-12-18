@@ -128,4 +128,4 @@ class CelebDeaths(commands.Cog):
     for raw_line in month_wikitext.splitlines():
       line = raw_line.strip()
       # Handles both "===17===" and "=== December 17 ==="
-      day_match = re.match(r"^===\s
+      day_match = re.match(r"^===\s*(?:[A-Za-z]+\s+)?(\d{1,2})\s*===$", line)
