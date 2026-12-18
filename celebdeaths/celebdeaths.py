@@ -140,6 +140,7 @@ class CelebDeaths(commands.Cog):
         if not entries:
             log.warning("Fetched '%s' (%s) but parsed 0 entries.", year_page, month_name)
 
+        await self.fetch_page_images(entries)
         return entries
 
     @tasks.loop(minutes=15)
@@ -190,6 +191,8 @@ class CelebDeaths(commands.Cog):
                     color=discord.Color.dark_grey(),
                 )
                 embed.set_footer(text=f"Wikipedia • {entry['date']}")
+                if entry.get("image"):
+                    embed.set_thumbnail(url=entry["image"])
                 try:
                     await channel.send(content=content, embed=embed)
                 except discord.Forbidden:
@@ -242,4 +245,61 @@ class CelebDeaths(commands.Cog):
             color=discord.Color.dark_grey(),
         )
         embed.set_footer(text=f"Wikipedia • {entry['date']}")
+
+        if entry.get("image"):
+            embed.set_thumbnail(url=entry["image"])
+
         await ctx.send(content=content, embed=embed)
+
+    async def fetch_page_images(self, entries):
+        """Fetch Wikipedia thumbnails for death entries."""
+        if not entries:
+            return
+
+        for i in range(0, len(entries), 50):
+            batch = entries[i:i + 50]
+
+            params = {
+                "action": "query",
+                "prop": "pageimages",
+                "titles": "|".join(entry["key"] for entry in batch),
+                "piprop": "thumbnail",
+                "pithumbsize": 400,
+                "redirects": 1,
+                "format": "json",
+                "formatversion": "2",
+            }
+
+            try:
+                async with self.session.get(
+                    WIKI_API, params=params, timeout=15
+                ) as resp:
+                    if resp.status != 200:
+                        log.warning(
+                            "Wikipedia PageImages API returned %s",
+                            resp.status,
+                        )
+                        continue
+
+                    data = await resp.json()
+
+                pages = data.get("query", {}).get("pages", [])
+
+                # Map returned article titles to their thumbnails.
+                images = {
+                    page["title"].casefold(): page.get(
+                        "thumbnail", {}
+                    ).get("source")
+                    for page in pages
+                    if page.get("thumbnail", {}).get("source")
+                }
+
+                for entry in batch:
+                    entry["image"] = images.get(entry["key"].casefold())
+
+            except Exception:
+                log.exception("Failed to fetch Wikipedia page images")
+
+        # Entries without an image remain valid announcements.
+        for entry in entries:
+            entry.setdefault("image", None)
