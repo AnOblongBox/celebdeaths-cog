@@ -43,7 +43,7 @@ class CelebDeaths(commands.Cog):
     if not text or not text.startswith("[["):
       return None
 
-    match = re.match(r"^\[\[([^|\]]+)(?:\|([^\]]+))?\]\]", text)
+    match = re.match(r"^\[\[([^\vert{}\]]+)(?:\Vert{}([^\]]+))?\]\]", text)
     if not match:
       return None
 
@@ -54,7 +54,7 @@ class CelebDeaths(commands.Cog):
     cleaned = re.sub(r"<ref[^>]*>.*?</ref>", "", text, flags=re.DOTALL)
     cleaned = re.sub(r"<ref[^/>]*/>", "", cleaned)
     cleaned = re.sub(r"\{\{[^{}]*\}\}", "", cleaned)
-    cleaned = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", cleaned)
+    cleaned = re.sub(r"\[\[(?:[^\vert{}\]]*\Vert{})?([^\]]+)\]\]", r"\1", cleaned)
     cleaned = cleaned.replace("'''", "").replace("''", "")
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
 
@@ -123,130 +123,9 @@ class CelebDeaths(commands.Cog):
 
     entries = []
     current_day = None
+    current_day_num = 0
 
     for raw_line in month_wikitext.splitlines():
       line = raw_line.strip()
       # Handles both "===17===" and "=== December 17 ==="
-      day_match = re.match(r"^===\s*(?:[A-Za-z]+\s+)?(\d{1,2})\s*===$", line)
-      if day_match:
-        current_day = f"{month_name} {day_match.group(1)}, {now.year}"
-        continue
-
-      # Handles both "*[[Name]]" and "* [[Name]]"
-      if current_day and re.match(r"^\*\s*\[\[", line):
-        parsed = self._clean_wikitext_line(line)
-        if parsed:
-          parsed["date"] = current_day
-          entries.append(parsed)
-
-    if not entries:
-      log.warning("Fetched '%s' (%s) but parsed 0 entries.", year_page, month_name)
-
-    return entries
-
-  @tasks.loop(minutes=15)
-  async def check_deaths(self):
-    entries = await self.fetch_deaths()
-    if not entries:
-      return
-
-    seen = await self.config.seen_entries()
-    first_run = len(seen) == 0
-    new_entries = []
-
-    for entry in entries:
-      key = entry["key"]
-      if key in seen:
-        continue
-      seen.append(key)
-      if not first_run:
-        new_entries.append(entry)
-
-    # Keep the last 1,500 entries so month rollovers never re-trigger old names
-    await self.config.seen_entries.set(seen[-1500:])
-
-    if first_run or not new_entries:
-      return
-
-    all_guilds = await self.config.all_guilds()
-    for guild_id, data in all_guilds.items():
-      channel_id = data.get("channel_id")
-      if not channel_id:
-        continue
-
-      guild = self.bot.get_guild(guild_id)
-      if not guild:
-        continue
-
-      channel = guild.get_channel(channel_id)
-      if not channel:
-        continue
-
-      custom_template = data.get("custom_message")
-
-      for entry in new_entries:
-        content = self._format_custom_message(custom_template, entry) or None
-        embed = discord.Embed(
-            title=entry["name"],
-            url=entry["url"],
-            description=entry["summary"],
-            color=discord.Color.dark_grey(),
-        )
-        embed.set_footer(text=f"Wikipedia • {entry['date']}")
-        try:
-          await channel.send(content=content, embed=embed)
-        except discord.Forbidden:
-          continue
-
-  @check_deaths.before_loop
-  async def before_check_deaths(self):
-    await self.bot.wait_until_ready()
-
-  @commands.group()
-  @checks.admin_or_permissions(manage_guild=True)
-  async def deathset(self, ctx):
-    """Settings for Wikipedia Death alerts."""
-    pass
-
-  @deathset.command(name="channel")
-  async def set_channel(self, ctx, channel: discord.TextChannel = None):
-    """Set the channel for alerts. Leave blank to disable."""
-    if channel is None:
-      await self.config.guild(ctx.guild).channel_id.set(None)
-      await ctx.send("Death alerts have been disabled.")
-    else:
-      await self.config.guild(ctx.guild).channel_id.set(channel.id)
-      await ctx.send(f"Death alerts will now be posted in {channel.mention}.")
-
-  @deathset.command(name="message")
-  async def set_message(self, ctx, *, message: str = None):
-    """Set a custom message to send along with each death notice.
-
-    Leave blank to clear it.
-    Available placeholders: {name}, {summary}, {date}, {url}
-    """
-    if message is None:
-      await self.config.guild(ctx.guild).custom_message.set(None)
-      await ctx.send("Custom death alert message cleared.")
-    else:
-      await self.config.guild(ctx.guild).custom_message.set(message)
-      await ctx.send(f"Custom message saved. Example preview:\n> {message}")
-
-  @deathset.command(name="latest")
-  async def force_latest(self, ctx):
-    """Show the most recent entry currently on Wikipedia's Deaths page."""
-    entries = await self.fetch_deaths()
-    if not entries:
-      await ctx.send("Could not fetch Wikipedia's Deaths page right now.")
-      return
-    entry = entries[-1]
-    custom_template = await self.config.guild(ctx.guild).custom_message()
-    content = self._format_custom_message(custom_template, entry) or None
-    embed = discord.Embed(
-        title=entry["name"],
-        url=entry["url"],
-        description=entry["summary"],
-        color=discord.Color.dark_grey(),
-    )
-    embed.set_footer(text=f"Wikipedia • {entry['date']}")
-    await ctx.send(content=content, embed=embed)
+      day_match = re.match(r"^===\s
